@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Campaign Verdict</title>
+<meta name="claude:search" content="Free, open-source tool for digital marketers. Enter a campaign's spend, funnel numbers, sales and margin and it returns a verdict: scale, continue, hold, fix or kill. Shows break-even ROAS, a confidence band and where the funnel leaks. Runs entirely in the browser. Also called a campaign ROI checker or ad budget decision tool.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* layout idea: one tool page, inputs first, verdict cards below, method last */
+:root{--bg:#f3f6f4;--card:#fff;--ink:#14211d;--mute:#586a63;--line:#d6e0db;--accent:#0b6e5f;--on-accent:#fff;--scale:#1b7f45;--cont:#1f5fa8;--hold:#9a6200;--fix:#b94a10;--kill:#b42318;--display:'Bricolage Grotesque',system-ui,sans-serif;--body:'IBM Plex Sans',system-ui,sans-serif;--mono:'IBM Plex Mono',ui-monospace,monospace;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d1613;--card:#15211d;--ink:#e6efeb;--mute:#9bb0a8;--line:#27382f;--accent:#3fc0a8;--on-accent:#06211b;--scale:#5ccd8a;--cont:#78aef0;--hold:#e3ac4c;--fix:#f08a57;--kill:#f27d70;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0d1613;--card:#15211d;--ink:#e6efeb;--mute:#9bb0a8;--line:#27382f;--accent:#3fc0a8;--on-accent:#06211b;--scale:#5ccd8a;--cont:#78aef0;--hold:#e3ac4c;--fix:#f08a57;--kill:#f27d70;color-scheme:dark}
+*{box-sizing:border-box}html,body{margin:0}body{background:var(--bg);color:var(--ink);font:400 16px/1.5 var(--body)}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;margin:0}
+.wrap{max-width:1040px;margin:0 auto;padding:0 16px 64px}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header id="top">
+<style>
+#top{padding:36px 0 20px;display:grid;gap:10px}
+#top h1{font-size:clamp(2rem,5vw,3rem);line-height:1.05;letter-spacing:-.02em}
+#top p{margin:0;max-width:62ch;color:var(--mute)}
+.badges{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.badge{font:500 .78rem var(--mono);border:1px solid var(--line);background:var(--card);padding:4px 10px;border-radius:999px}
+</style>
+<h1>Campaign Verdict</h1>
+<p>Type in what a campaign spent and what it produced. Get a plain verdict: scale, continue, hold, fix or kill, with the maths that backs it.</p>
+<div class="badges"><span class="badge">Free and open source (MIT)</span><span class="badge">Runs in your browser</span><span class="badge">No AI guessing: rules you can read</span></div>
+</header>
+
+<section id="settings" aria-label="Settings">
+<style>
+#settings details{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 16px}
+#settings summary{cursor:pointer;font-weight:600}
+.sgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-top:12px}
+.field{display:grid;gap:4px;align-content:start}
+.field label{font-size:.82rem;font-weight:500}
+.field .hint{font-size:.74rem;color:var(--mute)}
+.field input,.field select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);min-height:40px}
+.field input[type=text]{font-variant-numeric:tabular-nums}
+</style>
+<details>
+<summary>Settings: thresholds you can change</summary>
+<div class="sgrid" id="settingsGrid"></div>
+</details>
+</section>
+
+<section id="inputs" aria-label="Campaign data">
+<style>
+#inputs{margin-top:24px;display:grid;gap:14px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.bar h2{font-size:1.4rem;margin-right:auto}
+.btn{border:1px solid var(--line);background:var(--card);padding:8px 14px;border-radius:8px;cursor:pointer;min-height:40px;font-weight:500}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.btn.small{min-height:32px;padding:4px 10px;font-size:.85rem}
+.camp{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:0;min-width:0}
+.camp summary{cursor:pointer;display:flex;gap:10px;align-items:center;font-family:var(--display);font-weight:600;list-style:revert}
+.camp summary .cn{margin-right:auto;min-width:0;overflow-wrap:anywhere}
+.camp[open] summary{margin-bottom:12px}
+.mini{font:700 .78rem var(--mono);text-transform:uppercase;letter-spacing:.04em;color:var(--v,var(--mute));border:1px solid color-mix(in srgb,var(--v,var(--mute)) 50%,transparent);padding:2px 8px;border-radius:999px;background:color-mix(in srgb,var(--v,var(--mute)) 10%,transparent)}
+.v-Scale{--v:var(--scale)}.v-Continue{--v:var(--cont)}.v-Hold{--v:var(--hold)}.v-Fix{--v:var(--fix)}.v-Kill{--v:var(--kill)}.v-Incomplete{--v:var(--mute)}
+.cgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.cgrid .wide{grid-column:span 2}
+@media (max-width:420px){.cgrid .wide{grid-column:span 1}}
+.crow{display:flex;justify-content:flex-end;margin-top:10px}
+.banner{border:1px dashed var(--hold);color:var(--hold);padding:8px 12px;border-radius:8px;font-size:.88rem;background:color-mix(in srgb,var(--hold) 8%,transparent)}
+details.imp{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 16px}
+details.imp summary{cursor:pointer;font-weight:600}
+details.imp textarea{width:100%;min-height:110px;margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font:400 .85rem var(--mono)}
+.status{font-size:.88rem;color:var(--mute);min-height:1.3em}
+</style>
+<div class="bar"><h2>Your campaigns</h2>
+<button class="btn" id="btnExample" type="button">Load example data</button>
+<button class="btn" id="btnAdd" type="button">Add campaign</button>
+<button class="btn" id="btnClear" type="button">Clear all</button></div>
+<div id="exampleBanner" class="banner" hidden>Example data (synthetic). These are not real campaigns. Clear all to enter your own.</div>
+<details class="imp"><summary>Paste from a spreadsheet or ad export (CSV)</summary>
+<p class="status" style="margin:8px 0 0">Needs a header row. Recognised columns: campaign, channel, days, spend, other costs, impressions, clicks, leads or conversations, qualified, sales or purchases, revenue or purchase value, margin. Rows without a margin use the default margin in Settings.</p>
+<textarea id="importText" placeholder="Campaign,Amount spent,Impressions,Link clicks,Conversations started,Purchases,Purchase value,Days&#10;Promo A,1200,50000,900,150,30,5400,14" spellcheck="false"></textarea>
+<div class="bar" style="margin-top:8px"><button class="btn primary" id="btnImport" type="button">Add rows</button><span class="status" id="importStatus" role="status"></span></div>
+</details>
+<div id="campaigns" style="display:grid;gap:14px"></div>
+</section>
+
+<section id="results" aria-label="Verdicts">
+<style>
+#results{margin-top:36px;display:grid;gap:14px}
+#results h2{font-size:1.4rem}
+.sum{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 16px;font-size:.92rem}
+.sum b{font-family:var(--mono);font-weight:500}
+.chip{display:inline-flex;gap:6px;align-items:center;font:500 .8rem var(--mono);padding:3px 9px;border-radius:999px;border:1px solid color-mix(in srgb,var(--v) 50%,transparent);color:var(--v);background:color-mix(in srgb,var(--v) 10%,transparent)}
+.v-Scale{--v:var(--scale)}.v-Continue{--v:var(--cont)}.v-Hold{--v:var(--hold)}.v-Fix{--v:var(--fix)}.v-Kill{--v:var(--kill)}.v-Incomplete{--v:var(--mute)}
+.vc{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--v);border-radius:12px;padding:16px 18px;display:grid;gap:12px}
+.vtop{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline}
+.vtop h3{font-size:1.15rem;margin-right:auto}
+.pill{font:700 1rem var(--display);color:var(--v);letter-spacing:.02em;text-transform:uppercase}
+.conf{font:500 .78rem var(--mono);color:var(--mute)}
+.head{font-weight:600;font-size:1.02rem}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.num{border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.num small{display:block;color:var(--mute);font-size:.74rem}
+.num span{font:500 1.05rem var(--mono);font-variant-numeric:tabular-nums}
+.band svg{width:100%;height:auto;display:block}
+.band text{fill:var(--mute);font:400 11px var(--mono)}
+.band .lab{fill:var(--ink)}
+.funnel{display:flex;flex-wrap:wrap;gap:8px}
+.stage{font-size:.82rem;border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+.stage.leak{border-color:var(--kill);background:color-mix(in srgb,var(--kill) 8%,transparent)}
+.stage em{font-style:normal;color:var(--kill);font-weight:600}
+.vc ul{margin:0;padding-left:1.1rem;display:grid;gap:4px;font-size:.93rem}
+.vc h4{margin:0 0 4px;font-size:.78rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
+.empty{color:var(--mute);padding:12px 0}
+</style>
+<h2>Verdicts</h2>
+<div id="summary"></div>
+<div id="cards" style="display:grid;gap:14px"></div>
+<div class="bar"><button class="btn" id="btnCopy" type="button">Copy results as CSV</button><span class="status" id="copyStatus" role="status"></span></div>
+<textarea id="copyBox" hidden readonly rows="6" style="width:100%;font:400 .8rem var(--mono);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px"></textarea>
+</section>
+
+<section id="method" aria-label="How verdicts are decided">
+<style>
+#method{margin-top:36px}
+#method details{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 18px}
+#method summary{cursor:pointer;font-weight:600}
+#method ol{padding-left:1.2rem;display:grid;gap:8px;max-width:70ch}
+#method code{font:500 .85rem var(--mono);background:var(--bg);padding:1px 5px;border-radius:4px}
+</style>
+<details>
+<summary>How a verdict is decided (every rule, in order)</summary>
+<ol>
+<li><b>Break-even ROAS</b> is <code>1 / margin</code>. At a 35% margin you need about 2.86x, because only 35 cents of each sale is left to pay for ads.</li>
+<li><b>ROAS here is all-in:</b> revenue divided by ad spend plus your other costs (agent time, creative, tools).</li>
+<li><b>Too early?</b> Under the minimum days, the verdict is Hold. Sales often arrive days after the first click or chat.</li>
+<li><b>Confidence band.</b> With n sales, true ROAS is estimated as ROAS times (1 plus or minus 1.96 divided by the square root of n). Few sales give a wide band. This is a rule of thumb for counts of orders, not a full statistical model.</li>
+<li><b>Scale:</b> the whole band is above break-even and ROAS is at least the scale ratio times break-even. <b>Continue:</b> the whole band is above break-even but the cushion is thinner.</li>
+<li><b>Fix:</b> the whole band is below break-even but ROAS is above the kill ratio times break-even. <b>Kill:</b> the whole band is below break-even and ROAS is under the kill ratio times break-even.</li>
+<li><b>Hold:</b> the band crosses break-even. The app tells you roughly how many more sales would settle it. If ROAS is within 5% of break-even it says it is too close to call.</li>
+<li><b>Zero sales:</b> Hold, unless you set a stop-loss (Kill once spend passes it), there are 100 or more clicks and no leads (Fix), or 20 or more leads and none qualified (Fix).</li>
+<li><b>Funnel leaks</b> compare each stage with the median of your own campaigns (needs 3 or more). A stage below the leak ratio of that median is flagged. Public benchmarks are unreliable, so yours are used.</li>
+</ol>
+<p style="color:var(--mute);max-width:70ch">Decision support, not a guarantee. It only sees the numbers you enter, so check attribution, seasonality and lag before moving real budget. Defaults such as 20% budget steps and the ratios are starting points: change them in Settings.</p>
+</details>
+</section>
+
+<footer id="foot">
+<style>
+#foot{margin-top:28px;color:var(--mute);font-size:.88rem;display:grid;gap:4px}
+#foot a{color:var(--accent)}
+</style>
+<div>MIT licence. Copy it, change it, ship it. Nothing you type leaves this page; it is saved only in this browser.</div>
+<div>Built by Ratnodip Chattapadhyay. <a href="https://www.linkedin.com/in/ratnodipc" target="_blank" rel="noopener">linkedin.com/in/ratnodipc</a></div>
+</footer>
+
+</div>
+
+<script>
+/*!
+ * Campaign Verdict: rules engine
+ * MIT License. Pure functions, no network, no dependencies.
+ * Every verdict can be traced to the numbers below; nothing here is a black box.
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.VerdictEngine = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  var Z = 1.96; // 95% confidence
+
+  var DEFAULTS = {
+    minDays: 7,        // do not judge before this many days (include your usual chat-to-sale lag)
+    scaleRatio: 1.5,   // ROAS must reach this multiple of break-even (and be proven) to say Scale
+    killRatio: 0.5,    // proven loss AND ROAS below this multiple of break-even means Kill, else Fix
+    leakRatio: 0.7,    // a funnel stage below this share of your own median is flagged as a leak
+    stopLoss: 0        // optional: Kill if this much is spent with zero sales (0 = off)
+  };
+
+  function num(v) {
+    if (v === null || v === undefined || v === '') return null;
+    var n = Number(String(v).replace(/[, ]/g, ''));
+    return isFinite(n) ? n : null;
+  }
+  function pos(v) { var n = num(v); return n === null ? 0 : Math.max(0, n); }
+  function ratio(a, b) { return b > 0 ? a / b : null; }
+  function median(arr) {
+    var a = arr.filter(function (x) { return x !== null && isFinite(x); }).sort(function (x, y) { return x - y; });
+    if (!a.length) return null;
+    var m = Math.floor(a.length / 2);
+    return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
+  }
+
+  var STAGES = [
+    { key: 'ctr', label: 'Ad click-through (impressions to clicks)', fix: 'Test a new hook, creative or audience. People see the ad but do not click.' },
+    { key: 'c2l', label: 'Click to lead or chat', fix: 'Check the landing page or chat opener, load speed and how fast you reply. People click but do not start a conversation.' },
+    { key: 'l2q', label: 'Lead to qualified lead', fix: 'The ad is attracting the wrong people or promising the wrong thing. Tighten targeting, add a price or qualifier in the ad, or ask a screening question early.' },
+    { key: 'q2s', label: 'Qualified lead to sale', fix: 'Interested people are not buying. Review price, follow-up speed, offer, stock and the sales conversation.' },
+    { key: 'l2s', label: 'Lead to sale', fix: 'Leads are not turning into sales. Review price, follow-up speed, offer and the sales conversation, and start tracking a qualified-lead step to see where they drop.' }
+  ];
+
+  function funnelRates(c) {
+    var impressions = pos(c.impressions), clicks = pos(c.clicks), leads = pos(c.leads), sales = pos(c.sales);
+    var hasQ = num(c.qualified) !== null && String(c.qualified).trim() !== '';
+    var qualified = hasQ ? pos(c.qualified) : null;
+    var r = {
+      ctr: ratio(clicks, impressions),
+      c2l: ratio(leads, clicks),
+      l2q: hasQ ? ratio(qualified, leads) : null,
+      q2s: hasQ ? ratio(sales, qualified) : null,
+      l2s: hasQ ? null : ratio(sales, leads)
+    };
+    return r;
+  }
+
+  function benchmarks(campaigns) {
+    var rates = campaigns.map(funnelRates);
+    var out = {};
+    STAGES.forEach(function (s) {
+      var vals = rates.map(function (r) { return r[s.key]; }).filter(function (x) { return x !== null; });
+      out[s.key] = vals.length >= 3 ? median(vals) : null;
+    });
+    return out;
+  }
+
+  function neededSales(r, n) {
+    // Smallest sales count at which the confidence band stops straddling break-even.
+    if (Math.abs(r - 1) < 0.05) return Infinity;
+    var need = r > 1 ? Math.pow(Z / (1 - 1 / r), 2) : Math.pow((Z * r) / (1 - r), 2);
+    return Math.max(n + 1, Math.ceil(need));
+  }
+
+  function analyse(c, settings, bench) {
+    var s = Object.assign({}, DEFAULTS, settings || {});
+    var days = pos(c.days), spend = pos(c.spend), other = pos(c.other);
+    var cost = spend + other;
+    var sales = pos(c.sales), revenue = pos(c.revenue);
+    var margin = num(c.margin);
+    var leads = pos(c.leads), clicks = pos(c.clicks);
+    var hasQ = num(c.qualified) !== null && String(c.qualified).trim() !== '';
+    var qualified = hasQ ? pos(c.qualified) : null;
+
+    var res = { name: c.name || 'Untitled', channel: c.channel || '', inputs: { days: days, cost: cost } };
+
+    if (!(cost > 0) || margin === null || !(margin > 0) || margin > 100) {
+      res.verdict = 'Incomplete';
+      res.confidence = '';
+      res.headline = 'Add spend and a gross margin between 1 and 100 to get a verdict.';
+      res.why = ['Break-even depends on your margin. Without it the app cannot say whether a sale made money.'];
+      res.next = [];
+      return res;
+    }
+
+    var m = margin / 100;
+    var be = 1 / m;
+    var roas = revenue / cost;
+    var r = roas / be;
+    var profit = revenue * m - cost;
+    var aov = sales > 0 ? revenue / sales : null;
+
+    res.metrics = {
+      breakEvenRoas: be, roas: roas, ratio: r, profit: profit,
+      costPerLead: ratio(cost, leads),
+      costPerQualified: hasQ ? ratio(cost, qualified) : null,
+      costPerSale: sales > 0 ? cost / sales : null,
+      breakEvenCostPerSale: aov !== null ? aov * m : null,
+      aov: aov
+    };
+    var rates = funnelRates(c);
+    res.rates = rates;
+
+    // Funnel leak finder: compare each stage with the median of your own campaigns.
+    var leaks = [];
+    if (bench) {
+      STAGES.forEach(function (st) {
+        var mine = rates[st.key], med = bench[st.key];
+        if (mine !== null && med !== null && med > 0) {
+          var rel = mine / med;
+          if (rel < s.leakRatio) leaks.push({ key: st.key, label: st.label, fix: st.fix, mine: mine, median: med, rel: rel });
+        }
+      });
+      leaks.sort(function (a, b) { return a.rel - b.rel; });
+    }
+    res.leaks = leaks;
+
+    var why = [], next = [];
+    var lo = null, hi = null;
+    if (sales > 0) {
+      var rel2 = Z / Math.sqrt(sales);
+      lo = roas * Math.max(0, 1 - rel2);
+      hi = roas * (1 + rel2);
+      res.band = { low: lo, high: hi };
+    }
+
+    function leakNext() {
+      if (leaks.length) {
+        next.push('Biggest leak versus your own campaigns: ' + leaks[0].label + '. ' + leaks[0].fix);
+      } else if (bench && Object.keys(bench).some(function (k) { return bench[k] !== null; })) {
+        next.push('No stage is clearly worse than your other campaigns, so look at the offer, price or margin rather than one funnel step.');
+      } else {
+        next.push('Add at least 3 campaigns to compare funnel stages against your own average and find the leak.');
+      }
+    }
+
+    // 1. Too early (or days not entered)
+    if (num(c.days) === null) {
+      res.verdict = 'Hold';
+      res.confidence = 'Low';
+      res.headline = 'Add how many days this campaign has been live.';
+      why.push('Verdicts wait for a minimum number of days, because sales often arrive after the click.');
+      res.why = why; res.next = next;
+      return res;
+    }
+    if (days < s.minDays) {
+      res.verdict = 'Hold';
+      res.confidence = 'Low';
+      res.headline = 'Too early to judge: ' + days + ' of ' + s.minDays + ' minimum days.';
+      why.push('Sales often arrive days after the click or first chat. Judging now risks killing a campaign that has not finished converting.');
+      next.push('Do not change budget yet. Re-check after day ' + s.minDays + '.');
+      res.why = why; res.next = next;
+      return res;
+    }
+
+    // 2. No sales yet
+    if (sales === 0) {
+      if (s.stopLoss > 0 && cost >= s.stopLoss) {
+        res.verdict = 'Kill';
+        res.confidence = 'Medium';
+        res.headline = 'Stop-loss hit: spent ' + Math.round(cost) + ' with zero sales.';
+        why.push('You set a stop-loss of ' + s.stopLoss + ' for campaigns with no sales, and this one passed it after ' + days + ' days.');
+        next.push('Pause it. Before relaunching, change the offer or audience, not only the creative.');
+      } else if (hasQ && qualified === 0 && leads >= 20) {
+        res.verdict = 'Fix';
+        res.confidence = 'Medium';
+        res.headline = leads + ' leads, none qualified: lead quality is the problem.';
+        why.push('People are responding, but none meet your qualification bar.');
+        next.push(STAGES[2].fix);
+      } else if (leads === 0 && clicks >= 100) {
+        res.verdict = 'Fix';
+        res.confidence = 'Medium';
+        res.headline = clicks + ' clicks and no leads: the step after the click is broken.';
+        why.push('Clicks are arriving but nobody starts a chat or fills the form.');
+        next.push(STAGES[1].fix);
+      } else {
+        res.verdict = 'Hold';
+        res.confidence = 'Low';
+        res.headline = 'No sales recorded yet.';
+        why.push('With zero sales there is nothing to measure profit against. This is not a failure yet.');
+        next.push('Keep budget flat and record sales as they close. Optionally set a stop-loss in settings so the app can call a Kill.');
+      }
+      res.why = why; res.next = next;
+      return res;
+    }
+
+    // 3. Compare the confidence band with break-even
+    var beTxt = be.toFixed(2) + 'x';
+    why.push('Break-even all-in ROAS is ' + beTxt + ' (1 divided by your ' + margin + '% margin). This campaign is at ' + roas.toFixed(2) + 'x, which is ' + r.toFixed(2) + ' times break-even.');
+    why.push('With ' + sales + ' sales, the likely range for true ROAS is ' + lo.toFixed(2) + 'x to ' + hi.toFixed(2) + 'x (95% band).');
+    if (other > 0) why.push('ROAS uses spend plus your other costs (' + Math.round(cost) + ' in total).');
+
+    if (lo >= be) {
+      res.confidence = sales >= 30 ? 'High' : 'Medium';
+      if (r >= s.scaleRatio) {
+        res.verdict = 'Scale';
+        res.headline = 'Proven profitable with room to spare.';
+        why.push('Even the low end of the range is above break-even, and the central estimate is at least ' + s.scaleRatio + 'x break-even.');
+        next.push('Raise the budget in small steps (about 20% at a time) and re-check after each step. Stop stepping up if ROAS drifts toward break-even.');
+      } else {
+        res.verdict = 'Continue';
+        res.headline = 'Profitable, but the margin of safety is thin.';
+        why.push('The whole range sits above break-even, but the central estimate is under ' + s.scaleRatio + 'x break-even.');
+        next.push('Hold the budget. Test one change at a time (creative, offer or audience) to lift ROAS before scaling.');
+      }
+    } else if (hi < be) {
+      res.confidence = sales >= 30 ? 'High' : 'Medium';
+      if (r < s.killRatio) {
+        res.verdict = 'Kill';
+        res.headline = 'Proven loss-making, far below break-even.';
+        why.push('Even the high end of the range is below break-even, and the estimate is under ' + s.killRatio + 'x break-even.');
+        next.push('Pause it and move the budget to your best campaign. Before relaunching, change the offer or audience, not only the creative.');
+      } else {
+        res.verdict = 'Fix';
+        res.headline = 'Losing money, but close enough to be worth repairing.';
+        why.push('Even the high end of the range is below break-even, but the estimate is above ' + s.killRatio + 'x break-even, so a fix could get it over the line.');
+        leakNext();
+      }
+    } else {
+      res.verdict = 'Hold';
+      res.confidence = 'Low';
+      var more = neededSales(r, sales);
+      var lean = r >= 1 ? 'leaning profitable' : 'leaning loss-making';
+      if (!isFinite(more)) {
+        res.headline = 'Too close to call: the campaign sits almost exactly at break-even.';
+        why.push('No realistic amount of extra data will separate it from break-even. Decide on strategy: a bigger margin, a higher price or a better offer.');
+        next.push('Change something that moves margin or conversion, then measure again.');
+      } else {
+        var add = more - sales;
+        var pace = days > 0 ? sales / days : 0;
+        var eta = pace > 0 ? Math.ceil(add / pace) : null;
+        res.needMore = { sales: add, days: eta };
+        res.headline = 'Not enough data to call it (' + lean + ').';
+        why.push('The range crosses break-even, so a profit or a loss are both still possible.');
+        next.push('Do not change the budget yet. About ' + add + ' more sales' + (eta ? ' (roughly ' + eta + ' more days at the current pace)' : '') + ' would settle it.');
+      }
+    }
+
+    res.why = why; res.next = next;
+    return res;
+  }
+
+  function analyseAll(campaigns, settings) {
+    var bench = benchmarks(campaigns);
+    return { bench: bench, results: campaigns.map(function (c) { return analyse(c, settings, bench); }) };
+  }
+
+  // ---- CSV helpers -------------------------------------------------------
+  var ALIASES = {
+    name: ['name', 'campaign', 'campaignname', 'adset', 'adname'],
+    channel: ['channel', 'platform', 'source'],
+    days: ['days', 'dayslive', 'daysrunning', 'runtime'],
+    spend: ['spend', 'adspend', 'amountspent', 'cost', 'budgetspent'],
+    other: ['other', 'othercosts', 'othercost', 'agentcost', 'extracosts'],
+    impressions: ['impressions', 'impr', 'reach'],
+    clicks: ['clicks', 'linkclicks', 'clicksall'],
+    leads: ['leads', 'conversations', 'chats', 'messages', 'results', 'conversationsstarted'],
+    qualified: ['qualified', 'qualifiedleads', 'sqls', 'mqls'],
+    sales: ['sales', 'orders', 'purchases', 'customers', 'conversions'],
+    revenue: ['revenue', 'salesvalue', 'purchasevalue', 'conversionvalue', 'income'],
+    margin: ['margin', 'grossmargin', 'marginpct', 'margin%']
+  };
+
+  function splitLine(line, delim) {
+    var out = [], cur = '', q = false;
+    for (var i = 0; i < line.length; i++) {
+      var ch = line[i];
+      if (q) {
+        if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; }
+        else if (ch === '"') q = false;
+        else cur += ch;
+      } else if (ch === '"') q = true;
+      else if (ch === delim) { out.push(cur); cur = ''; }
+      else cur += ch;
+    }
+    out.push(cur);
+    return out;
+  }
+
+  function parseCSV(text) {
+    var lines = String(text || '').split(/\r?\n/).filter(function (l) { return l.trim() !== ''; });
+    if (lines.length < 2) return { rows: [], unmapped: [], error: 'Paste a header row plus at least one data row.' };
+    var delim = lines[0].indexOf('\t') >= 0 ? '\t' : (lines[0].indexOf(';') >= 0 && lines[0].indexOf(',') < 0 ? ';' : ',');
+    var heads = splitLine(lines[0], delim).map(function (h) { return h.toLowerCase().replace(/\([^)]*\)/g, '').replace(/[^a-z0-9%]/g, ''); });
+    var map = {}, used = {};
+    Object.keys(ALIASES).forEach(function (field) {
+      for (var i = 0; i < heads.length; i++) {
+        if (!used[i] && ALIASES[field].indexOf(heads[i]) >= 0) { map[field] = i; used[i] = true; break; }
+      }
+    });
+    var unmapped = heads.map(function (h, i) { return used[i] ? null : h; }).filter(Boolean);
+    var rows = lines.slice(1).map(function (line) {
+      var cells = splitLine(line, delim);
+      var row = {};
+      Object.keys(map).forEach(function (f) {
+        var v = (cells[map[f]] || '').trim();
+        row[f] = f === 'name' || f === 'channel' ? v : v.replace(/[%$€£,\s]/g, '');
+      });
+      return row;
+    });
+    return { rows: rows, unmapped: unmapped, mapped: Object.keys(map) };
+  }
+
+  return { analyse: analyse, analyseAll: analyseAll, benchmarks: benchmarks, parseCSV: parseCSV, DEFAULTS: DEFAULTS, STAGES: STAGES };
+});
+
+</script>
+<script>
+(function () {
+  'use strict';
+  var E = window.VerdictEngine;
+  var FIELDS = [
+    { k: 'name', label: 'Campaign name', type: 'text', wide: true },
+    { k: 'channel', label: 'Channel', type: 'select', opts: ['Meta', 'Google', 'TikTok', 'LinkedIn', 'Other'] },
+    { k: 'days', label: 'Days live', hint: 'Include chat-to-sale lag' },
+    { k: 'spend', label: 'Ad spend' },
+    { k: 'other', label: 'Other costs', hint: 'Agent time, creative, tools' },
+    { k: 'impressions', label: 'Impressions' },
+    { k: 'clicks', label: 'Clicks' },
+    { k: 'leads', label: 'Leads or chats started' },
+    { k: 'qualified', label: 'Qualified leads', hint: 'Optional' },
+    { k: 'sales', label: 'Sales (orders)' },
+    { k: 'revenue', label: 'Revenue from those sales' },
+    { k: 'margin', label: 'Gross margin %', hint: 'After product cost' }
+  ];
+  var SETTINGS = [
+    { k: 'minDays', label: 'Minimum days before judging', hint: 'Include your usual chat-to-sale lag' },
+    { k: 'scaleRatio', label: 'Scale ratio', hint: 'ROAS vs break-even needed to scale' },
+    { k: 'killRatio', label: 'Kill ratio', hint: 'Proven losses below this are killed' },
+    { k: 'leakRatio', label: 'Leak ratio', hint: 'Stage below this share of your median' },
+    { k: 'stopLoss', label: 'Stop-loss with zero sales', hint: '0 means off' },
+    { k: 'defaultMargin', label: 'Default margin % for imports', hint: 'Used when a CSV has no margin' },
+    { k: 'currency', label: 'Currency symbol', type: 'text' }
+  ];
+
+  var state = { campaigns: [], settings: { minDays: 7, scaleRatio: 1.5, killRatio: 0.5, leakRatio: 0.7, stopLoss: 0, defaultMargin: 35, currency: '$' }, example: false, seq: 1 };
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+
+  function blank() {
+    var o = { id: state.seq++ };
+    FIELDS.forEach(function (f) { o[f.k] = f.k === 'channel' ? 'Meta' : ''; });
+    return o;
+  }
+
+  var EXAMPLE = [
+    ['Ramadan promo, WhatsApp chats', 'Meta', 21, 1800, 150, 220000, 5400, 780, 390, 210, 9500, 35],
+    ['Back to school, carousel', 'Meta', 18, 1500, 100, 180000, 3800, 600, 290, 220, 6500, 35],
+    ['Google search, brand terms', 'Google', 14, 600, 0, 40000, 1900, 210, 120, 38, 2300, 35],
+    ['Boosted posts, wide audience', 'Meta', 12, 900, 0, 300000, 2500, 90, 20, 25, 1400, 35],
+    ['Influencer giveaway', 'Other', 10, 700, 50, 150000, 1200, 60, 8, 6, 300, 35],
+    ['New launch teaser', 'TikTok', 4, 400, 0, 90000, 1100, 140, 40, 3, 190, 35]
+  ];
+  function loadExample() {
+    state.campaigns = EXAMPLE.map(function (r) {
+      var o = blank();
+      ['name', 'channel', 'days', 'spend', 'other', 'impressions', 'clicks', 'leads', 'qualified', 'sales', 'revenue', 'margin'].forEach(function (k, i) { o[k] = String(r[i]); });
+      return o;
+    });
+    state.example = true;
+  }
+
+  // ---- formatting
+  function money(n) {
+    if (n === null || !isFinite(n)) return 'n/a';
+    var cur = state.settings.currency || '';
+    var abs = Math.abs(n);
+    var s = new Intl.NumberFormat(undefined, { maximumFractionDigits: abs < 100 ? 2 : 0 }).format(abs);
+    return (n < 0 ? '\u2212' : '') + cur + s;
+  }
+  function pct(x) { return x === null || !isFinite(x) ? 'n/a' : (x * 100).toFixed(x < 0.1 ? 1 : 0) + '%'; }
+  function xf(x) { return x === null || !isFinite(x) ? 'n/a' : x.toFixed(2) + 'x'; }
+
+  // ---- inputs
+  function fieldHTML(c, f) {
+    var id = 'c' + c.id + '-' + f.k;
+    var hint = f.hint ? '<span class="hint">' + esc(f.hint) + '</span>' : '';
+    var ctl;
+    if (f.type === 'select') {
+      ctl = '<select id="' + id + '" data-id="' + c.id + '" data-k="' + f.k + '">' + f.opts.map(function (o) { return '<option' + (o === c[f.k] ? ' selected' : '') + '>' + o + '</option>'; }).join('') + '</select>';
+    } else {
+      ctl = '<input id="' + id + '" type="text" ' + (f.type === 'text' ? '' : 'inputmode="decimal" ') + 'autocomplete="off" data-id="' + c.id + '" data-k="' + f.k + '" value="' + esc(c[f.k]) + '">';
+    }
+    return '<div class="field' + (f.wide ? ' wide' : '') + '"><label for="' + id + '">' + esc(f.label) + '</label>' + ctl + hint + '</div>';
+  }
+  function renderInputs() {
+    $('exampleBanner').hidden = !state.example;
+    var host = $('campaigns');
+    if (!state.campaigns.length) { host.innerHTML = '<p class="empty">No campaigns yet. Add one, paste a CSV, or load the example data.</p>'; return; }
+    host.innerHTML = state.campaigns.map(function (c, i) {
+      return '<details class="camp"' + (c.spend ? '' : ' open') + '><summary><span class="cn" data-name="' + c.id + '">' + esc(c.name || 'Campaign ' + (i + 1)) + '</span><span class="mini" data-pill="' + c.id + '"></span></summary><div class="cgrid">' + FIELDS.map(function (f) { return fieldHTML(c, f); }).join('') + '</div>' +
+        '<div class="crow"><button class="btn small" type="button" data-remove="' + c.id + '">Remove</button></div></details>';
+    }).join('');
+  }
+  function renderSettings() {
+    $('settingsGrid').innerHTML = SETTINGS.map(function (f) {
+      var v = state.settings[f.k];
+      return '<div class="field"><label for="s-' + f.k + '">' + esc(f.label) + '</label><input id="s-' + f.k + '" type="text" ' + (f.type === 'text' ? '' : 'inputmode="decimal" ') + 'data-s="' + f.k + '" value="' + esc(v) + '"><span class="hint">' + esc(f.hint || '') + '</span></div>';
+    }).join('');
+  }
+
+  // ---- results
+  function engineSettings() {
+    var s = state.settings, d = E.DEFAULTS;
+    function n(v, dv) { var x = parseFloat(v); return isFinite(x) && x >= 0 ? x : dv; }
+    return { minDays: n(s.minDays, d.minDays), scaleRatio: n(s.scaleRatio, d.scaleRatio) || d.scaleRatio, killRatio: n(s.killRatio, d.killRatio), leakRatio: n(s.leakRatio, d.leakRatio), stopLoss: n(s.stopLoss, 0) };
+  }
+
+  function bandSVG(r) {
+    if (!r.band || !r.metrics) return '';
+    var be = r.metrics.breakEvenRoas, roas = r.metrics.roas, lo = r.band.low, hi = r.band.high;
+    var max = Math.max(be * 2, hi * 1.08, roas * 1.1, 1);
+    var W = 600, L = 8, R = 592, y = 34;
+    var X = function (v) { return L + (R - L) * Math.min(v, max) / max; };
+    return '<div class="band"><svg viewBox="0 0 600 66" role="img" aria-label="ROAS ' + xf(roas) + ', likely range ' + xf(lo) + ' to ' + xf(hi) + ', break-even ' + xf(be) + '">' +
+      '<line x1="' + L + '" x2="' + R + '" y1="' + y + '" y2="' + y + '" stroke="var(--line)" stroke-width="2"/>' +
+      '<rect x="' + X(lo) + '" y="' + (y - 9) + '" width="' + Math.max(2, X(hi) - X(lo)) + '" height="18" rx="4" fill="var(--v)" opacity=".22"/>' +
+      '<line x1="' + X(be) + '" x2="' + X(be) + '" y1="8" y2="58" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="4 3"/>' +
+      '<text class="lab" x="' + Math.min(X(be) + 5, 470) + '" y="14">break-even ' + xf(be) + '</text>' +
+      '<circle cx="' + X(roas) + '" cy="' + y + '" r="6" fill="var(--v)"/>' +
+      '<text x="' + L + '" y="62">0x</text><text x="' + X(lo) + '" y="62" text-anchor="middle">' + xf(lo) + '</text><text x="' + Math.min(X(hi), 560) + '" y="62" text-anchor="middle">' + xf(hi) + '</text>' +
+      '</svg></div>';
+  }
+
+  function funnelHTML(r, bench) {
+    var rates = r.rates || {};
+    var leakMap = {}; (r.leaks || []).forEach(function (l) { leakMap[l.key] = l; });
+    var out = [];
+    E.STAGES.forEach(function (st) {
+      var v = rates[st.key];
+      if (v === null || v === undefined) return;
+      var l = leakMap[st.key];
+      out.push('<div class="stage' + (l ? ' leak' : '') + '">' + esc(st.label.replace(/ \(.*\)/, '')) + ': <b>' + pct(v) + '</b>' + (l ? ' <em>leak</em> (your median ' + pct(l.median) + ')' : (bench && bench[st.key] !== null ? ' <span style="color:var(--mute)">(median ' + pct(bench[st.key]) + ')</span>' : '')) + '</div>');
+    });
+    return out.length ? '<div class="funnel">' + out.join('') + '</div>' : '';
+  }
+
+  function cardHTML(r, bench) {
+    var m = r.metrics;
+    var nums = '';
+    if (m) {
+      nums = '<div class="nums">' +
+        '<div class="num"><small>All-in ROAS</small><span>' + xf(m.roas) + '</span></div>' +
+        '<div class="num"><small>Break-even ROAS</small><span>' + xf(m.breakEvenRoas) + '</span></div>' +
+        '<div class="num"><small>Profit after costs</small><span>' + money(m.profit) + '</span></div>' +
+        '<div class="num"><small>Cost per lead</small><span>' + money(m.costPerLead) + '</span></div>' +
+        (m.costPerQualified !== null ? '<div class="num"><small>Cost per qualified lead</small><span>' + money(m.costPerQualified) + '</span></div>' : '') +
+        '<div class="num"><small>Cost per sale / break-even</small><span>' + money(m.costPerSale) + ' / ' + money(m.breakEvenCostPerSale) + '</span></div>' +
+        '</div>';
+    }
+    return '<article class="vc v-' + r.verdict + '"><div class="vtop"><h3>' + esc(r.name) + (r.channel ? ' <span class="conf">' + esc(r.channel) + '</span>' : '') + '</h3>' +
+      '<span class="pill">' + r.verdict + '</span>' + (r.confidence ? '<span class="conf">confidence: ' + r.confidence + '</span>' : '') + '</div>' +
+      '<div class="head">' + esc(r.headline) + '</div>' + nums + bandSVG(r) + funnelHTML(r, bench) +
+      '<div><h4>Why</h4><ul>' + (r.why || []).map(function (w) { return '<li>' + esc(w) + '</li>'; }).join('') + '</ul></div>' +
+      (r.next && r.next.length ? '<div><h4>What to do next</h4><ul>' + r.next.map(function (w) { return '<li>' + esc(w) + '</li>'; }).join('') + '</ul></div>' : '') +
+      '</article>';
+  }
+
+  var lastResults = [];
+  function renderResults() {
+    if (!state.campaigns.length) { $('summary').innerHTML = ''; $('cards').innerHTML = '<p class="empty">Verdicts appear here as soon as you add a campaign.</p>'; lastResults = []; return; }
+    var out = E.analyseAll(state.campaigns, engineSettings());
+    lastResults = out.results;
+    var counts = {}, spend = 0, profit = 0;
+    out.results.forEach(function (r) {
+      counts[r.verdict] = (counts[r.verdict] || 0) + 1;
+      if (r.metrics) { profit += r.metrics.profit; }
+      spend += r.inputs.cost || 0;
+    });
+    var chips = ['Scale', 'Continue', 'Hold', 'Fix', 'Kill', 'Incomplete'].filter(function (v) { return counts[v]; }).map(function (v) { return '<span class="chip v-' + v + '">' + v + ' ' + counts[v] + '</span>'; }).join('');
+    $('summary').innerHTML = '<div class="sum">' + chips + '<span>Total cost <b>' + money(spend) + '</b></span><span>Estimated profit after all costs <b>' + money(profit) + '</b></span></div>';
+    $('cards').innerHTML = out.results.map(function (r) { return cardHTML(r, out.bench); }).join('');
+    out.results.forEach(function (r, i) {
+      var id = state.campaigns[i].id;
+      var p = document.querySelector('[data-pill="' + id + '"]');
+      if (p) { p.textContent = r.verdict; p.className = 'mini v-' + r.verdict; }
+      var n = document.querySelector('[data-name="' + id + '"]');
+      if (n) n.textContent = state.campaigns[i].name || 'Campaign ' + (i + 1);
+    });
+  }
+
+  // ---- persistence
+  function persist() {
+    try { localStorage.setItem('campaignVerdict.v1', JSON.stringify(state)); } catch (e) { /* storage may be blocked */ }
+    try { if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(function () { return state; }); } catch (e) { /* ignore */ }
+  }
+  function restore(d) {
+    var saved = null;
+    if (d && d.campaigns) saved = d;
+    else { try { saved = JSON.parse(localStorage.getItem('campaignVerdict.v1') || 'null'); } catch (e) { saved = null; } }
+    if (saved && saved.campaigns) {
+      state.campaigns = saved.campaigns; state.example = !!saved.example; state.seq = saved.seq || (saved.campaigns.length + 1);
+      state.settings = Object.assign(state.settings, saved.settings || {});
+    } else { loadExample(); }
+  }
+
+  // ---- events
+  function update() { renderResults(); persist(); }
+  document.addEventListener('input', function (e) {
+    var t = e.target;
+    if (t.dataset && t.dataset.k) {
+      var c = state.campaigns.filter(function (x) { return String(x.id) === t.dataset.id; })[0];
+      if (c) { c[t.dataset.k] = t.value; update(); }
+    } else if (t.dataset && t.dataset.s) {
+      state.settings[t.dataset.s] = t.value; update();
+    }
+  });
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.remove) {
+      state.campaigns = state.campaigns.filter(function (x) { return String(x.id) !== b.dataset.remove; });
+      renderInputs(); update();
+    }
+  });
+  $('btnAdd').addEventListener('click', function () { if (state.example) { state.campaigns = []; state.example = false; } state.campaigns.push(blank()); renderInputs(); update(); });
+  $('btnExample').addEventListener('click', function () { loadExample(); renderInputs(); update(); });
+  var clearArmed = false, clearTimer;
+  $('btnClear').addEventListener('click', function () {
+    var btn = $('btnClear');
+    if (!clearArmed) { clearArmed = true; btn.textContent = 'Click again to clear'; clearTimer = setTimeout(function () { clearArmed = false; btn.textContent = 'Clear all'; }, 3000); return; }
+    clearTimeout(clearTimer); clearArmed = false; btn.textContent = 'Clear all';
+    state.campaigns = []; state.example = false; renderInputs(); update();
+  });
+  $('btnImport').addEventListener('click', function () {
+    var p = E.parseCSV($('importText').value);
+    var st = $('importStatus');
+    if (p.error) { st.textContent = p.error; return; }
+    if (!p.rows.length) { st.textContent = 'No data rows found.'; return; }
+    if (state.example) { state.campaigns = []; state.example = false; }
+    var dm = String(state.settings.defaultMargin || '');
+    p.rows.forEach(function (row) {
+      var o = blank();
+      FIELDS.forEach(function (f) { if (row[f.k] !== undefined && row[f.k] !== '') o[f.k] = row[f.k]; });
+      if (!o.margin) o.margin = dm;
+      if (['Meta', 'Google', 'TikTok', 'LinkedIn', 'Other'].indexOf(o.channel) < 0) o.channel = 'Other';
+      state.campaigns.push(o);
+    });
+    st.textContent = 'Added ' + p.rows.length + ' row(s).' + (p.unmapped.length ? ' Ignored columns: ' + p.unmapped.join(', ') + '.' : '') + ' Check days live and margin.';
+    $('importText').value = '';
+    renderInputs(); update();
+  });
+  $('btnCopy').addEventListener('click', function () {
+    var head = FIELDS.map(function (f) { return f.k; }).concat(['verdict', 'confidence', 'headline']);
+    var q = function (v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+    var lines = [head.join(',')].concat(state.campaigns.map(function (c, i) {
+      var r = lastResults[i] || {};
+      return FIELDS.map(function (f) { return q(c[f.k]); }).concat([q(r.verdict), q(r.confidence), q(r.headline)]).join(',');
+    }));
+    var text = lines.join('\n'), st = $('copyStatus'), box = $('copyBox');
+    function fallback() { box.hidden = false; box.value = text; box.focus(); box.select(); st.textContent = 'Copy blocked here. Select the text below and copy it.'; }
+    try {
+      navigator.clipboard.writeText(text).then(function () { st.textContent = 'Copied.'; box.hidden = true; }, fallback);
+    } catch (e) { fallback(); }
+  });
+
+  function start(d) {
+    restore(d || {});
+    renderSettings(); renderInputs(); renderResults(); persist();
+  }
+  var hot = window.claude && window.claude.hot;
+  if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
+})();
+</script>
+</body>
+</html>
